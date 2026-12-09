@@ -263,44 +263,44 @@ def hex_to_vector(hex_hash):
     return np.unpackbits(np.frombuffer(bytes.fromhex(hex_hash), dtype=np.uint8))
 
 
-def test_downscale_matches_cpp_reference():
+def test_resample_matches_cpp_reference():
     image = cv2.cvtColor(cv2.imread(BRIDGE_PATH), cv2.COLOR_BGR2RGB)
     assert image.shape == (1004, 1600, 3)
     expected = [hex_to_vector(h) for h in BRIDGE_CPP_DIHEDRAL]
 
-    actual, quality = bindings.compute(image, downscale=True)
+    actual, quality = bindings.compute(image, resample=True)
     assert quality == 100
     assert np.array_equal(actual, expected[0])
 
-    actual_dihedral, quality = bindings.compute_dihedral(image, downscale=True)
+    actual_dihedral, quality = bindings.compute_dihedral(image, resample=True)
     assert quality == 100
     for actual_vec, expected_vec in zip(actual_dihedral, expected):
         assert np.array_equal(actual_vec, expected_vec)
 
-    # Without downscaling the hash is close to, but not the same as, the C++ one.
+    # Without resampling the hash is close to, but not the same as, the C++ one.
     full, _ = bindings.compute(image)
     assert 0 < (full != expected[0]).sum() <= 31
 
 
 @pytest.mark.parametrize(
     "shape", [(1004, 1600, 3), (513, 300, 3), (300, 2000, 3), (600, 700, 4)])
-def test_downscale_takes_nearest_pixels(shape):
+def test_resample_takes_nearest_pixels(shape):
     image = np.random.default_rng(0).integers(0, 256, size=shape, dtype=np.uint8)
     for view in (image, image[::-1, :, :], image.transpose(1, 0, 2)):
         rows = np.arange(512) * view.shape[0] // 512
         cols = np.arange(512) * view.shape[1] // 512
         picked = np.ascontiguousarray(view[rows[:, None], cols])
-        actual, quality = bindings.compute_float(view, downscale=True)
+        actual, quality = bindings.compute_float(view, resample=True)
         expected, expected_quality = bindings.compute_float(picked)
         assert quality == expected_quality
         assert np.array_equal(actual, expected)
 
 
 @pytest.mark.parametrize("shape", [(512, 512, 3), (512, 300, 3), (100, 80, 3)])
-def test_downscale_leaves_small_images_unchanged(shape):
+def test_resample_leaves_small_images_unchanged(shape):
     image = np.random.default_rng(0).integers(0, 256, size=shape, dtype=np.uint8)
     for fn in (bindings.compute, bindings.compute_float):
-        actual, quality = fn(image, downscale=True)
+        actual, quality = fn(image, resample=True)
         expected, expected_quality = fn(image)
         assert quality == expected_quality
         assert np.array_equal(actual, expected)
