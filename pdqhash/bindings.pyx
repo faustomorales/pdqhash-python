@@ -4,6 +4,11 @@
 
 import numpy as np
 cimport numpy as np
+cimport cython
+
+# pdq/cpp/io/pdqio.cpp squashes images over this size in either dimension to this square
+cdef enum:
+    DOWNSAMPLE_DIMS = 512
 
 cdef extern from "patches.h":
     pass
@@ -68,18 +73,41 @@ cdef extern from "pdq/cpp/hashing/torben.cpp" namespace "facebook::pdq::hashing"
 def hash_to_vector(hash_value):
     return np.array([(hash_value[(k & 255) >> 4] >> (k & 15)) & 1 for k in range(256)])[::-1]
 
-cdef np.ndarray[float, ndim=2, mode="c"] _to_contiguous_luma(
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.cdivision(True)
+cdef np.ndarray[np.uint8_t, ndim=3, mode="c"] _downscale(
     np.ndarray[np.uint8_t, ndim=3] image
+):
+    # Matches CImg's nearest-neighbor resize: output index i takes source floor(i * size / 512)
+    cdef Py_ssize_t rows = image.shape[0]
+    cdef Py_ssize_t cols = image.shape[1]
+    cdef np.ndarray[np.uint8_t, ndim=3, mode="c"] out = np.empty(
+        (DOWNSAMPLE_DIMS, DOWNSAMPLE_DIMS, 3), dtype=np.uint8
+    )
+    cdef Py_ssize_t i, j, k, r, c
+    for i in range(DOWNSAMPLE_DIMS):
+        r = i * rows // DOWNSAMPLE_DIMS
+        for j in range(DOWNSAMPLE_DIMS):
+            c = j * cols // DOWNSAMPLE_DIMS
+            for k in range(3):
+                out[i, j, k] = image[r, c, k]
+    return out
+
+cdef np.ndarray[float, ndim=2, mode="c"] _to_contiguous_luma(
+    np.ndarray[np.uint8_t, ndim=3] image, bint downscale
 ):
     if image.shape[0] <= 0 or image.shape[1] <= 0 or image.shape[2] < 3:
         raise ValueError("Expected non-empty 3D image array with at least 3 channels")
+    if downscale and (image.shape[0] > DOWNSAMPLE_DIMS or image.shape[1] > DOWNSAMPLE_DIMS):
+        image = _downscale(image)
     return np.ascontiguousarray(
         image[:, :, 0] * 0.299 + image[:, :, 1] * 0.587 + image[:, :, 2] * 0.114,
         dtype=np.float32,
     )
 
-def compute(np.ndarray[np.uint8_t, ndim=3] image):
-    cdef np.ndarray[float, ndim=2, mode="c"] gray = _to_contiguous_luma(image)
+def compute(np.ndarray[np.uint8_t, ndim=3] image, bint downscale=False):
+    cdef np.ndarray[float, ndim=2, mode="c"] gray = _to_contiguous_luma(image, downscale)
     cdef int numRows = <int>gray.shape[0]
     cdef int numCols = <int>gray.shape[1]
     cdef np.ndarray[float, ndim=2, mode="c"] placeholder = np.zeros((numRows, numCols), dtype=np.float32, order="C")
@@ -104,8 +132,8 @@ def compute(np.ndarray[np.uint8_t, ndim=3] image):
 
     return hash_to_vector(hash_value.w), quality
 
-def compute_float(np.ndarray[np.uint8_t, ndim=3] image):
-    cdef np.ndarray[float, ndim=2, mode="c"] gray = _to_contiguous_luma(image)
+def compute_float(np.ndarray[np.uint8_t, ndim=3] image, bint downscale=False):
+    cdef np.ndarray[float, ndim=2, mode="c"] gray = _to_contiguous_luma(image, downscale)
     cdef int numRows = <int>gray.shape[0]
     cdef int numCols = <int>gray.shape[1]
     cdef np.ndarray[float, ndim=2, mode="c"] placeholder = np.zeros((numRows, numCols), dtype=np.float32, order="C")
@@ -126,8 +154,8 @@ def compute_float(np.ndarray[np.uint8_t, ndim=3] image):
         quality)
     return np.array(buffer16x16).flatten()[::-1], quality
 
-def compute_dihedral(np.ndarray[np.uint8_t, ndim=3] image):
-    cdef np.ndarray[float, ndim=2, mode="c"] gray = _to_contiguous_luma(image)
+def compute_dihedral(np.ndarray[np.uint8_t, ndim=3] image, bint downscale=False):
+    cdef np.ndarray[float, ndim=2, mode="c"] gray = _to_contiguous_luma(image, downscale)
     cdef int numRows = <int>gray.shape[0]
     cdef int numCols = <int>gray.shape[1]
     cdef np.ndarray[float, ndim=2, mode="c"] placeholder = np.zeros((numRows, numCols), dtype=np.float32, order="C")
