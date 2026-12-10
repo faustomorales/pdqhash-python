@@ -102,9 +102,12 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    # A missing or unreadable input file is a usage error. Report it in one
+    # line with exit status 2, the status argparse uses for usage errors.
+    # Other exceptions propagate with a traceback.
     try:
         image = _load_rgb_image(args.file)
-    except Exception as exc:
+    except (OSError, ValueError, RuntimeError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
 

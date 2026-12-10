@@ -36,18 +36,37 @@ hash_vector_float, quality = pdqhash.compute_float(image)
 
 ## Command-Line Interface (`pdq`)
 
-```bash
-# Default 64-character hex digest
-pdq image.png
+`pdq` prints the 64-character hex digest of an image. `-q` appends the quality score (0-100), and `-d` prints the digests of the 8 dihedral rotations:
 
-# Include quality score (0-100)
-pdq -q image.png
+```console
+$ pdq tests/images/image1.jpg
+162f64caf95043b9bf2f3ac6da528c7e0083d95066add369e299a1709d723c8f
 
-# Compute all 8 dihedral rotations with quality scores
-pdq -dq image.png
+$ pdq -q tests/images/image1.jpg
+162f64caf95043b9bf2f3ac6da528c7e0083d95066add369e299a1709d723c8f,100
 
-# Output hashes even when image quality is below 50 (otherwise exits with code 3)
-pdq -lq low_quality.png
+$ pdq -dq tests/images/image1.jpg
+162f64caf95043b9bf2f3ac6da528c7e0083d95066add369e299a1709d723c8f,100 ORIGINAL
+2b56cd876c2c51bc0f4136dc9e18c7a954a998a99936ccb1d93972decd836746,100 ROTATE90
+437a8e60ec05e903ee7a902c8f0726d455d673fa33f869c3b7cc0bdac027b625,100 ROTATE180
+7e03472d3978fb165a149476cb6d6d0301fc3203cc63761b8c6cd8749ad6cdec,100 ROTATE270
+162fdb35b150bc56bb2fc539da527381008326af66ad3c9662995e8f9572c370,100 FLIPX
+437a719fa40516ecea7a6f938f05d92b55d68c0531f8963c37ccf425c02749da,100 FLIPY
+2b5e72786c2dae532f43c9239e38385654a967569936334ed9398d21cf8398b9,100 FLIPPLUS1
+7e0bb8d2397904e97a146b89cb6d92fc01fcc9fccc6389e48c6c278b9ad63213,100 FLIPMINUS1
+```
+
+For an image with a quality below 50, `pdq` prints no digest and exits with status 3. `-l` prints the digest anyway. A missing or unreadable file exits with status 2:
+
+```console
+$ pdq low_quality.png
+image quality is too low (0)
+
+$ pdq -lq low_quality.png
+000000002c4b11342c4b2c4b0000554b00002c4b113411342c4b585e2c4b017e,0
+
+$ pdq missing.png
+file not found: missing.png
 ```
 
 ## Contributing
