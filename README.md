@@ -31,6 +31,11 @@ hash_vectors, quality = pdqhash.compute_dihedral(image)
 
 # Get the floating point values of the hash.
 hash_vector_float, quality = pdqhash.compute_float(image)
+
+# Resample images larger than 512px in either dimension to 512x512
+# first, like the C++ pdq-photo-hasher does, to get the same hashes
+# for the same pixels. All three functions accept resample=True.
+hash_vector, quality = pdqhash.compute(image, resample=True)
 ```
 
 ## Contributing
