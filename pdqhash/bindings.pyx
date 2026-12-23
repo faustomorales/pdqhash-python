@@ -19,6 +19,8 @@ cdef extern from "pdq/cpp/common/pdqhashtypes.cpp" namespace "facebook::pdq::has
 
 
 cdef extern from "pdq/cpp/hashing/pdqhashing.cpp" namespace "facebook::pdq::hashing":
+    const int MIN_HASHABLE_DIM
+
     void pdqHash256FromFloatLuma(
         float* fullBuffer1,
         float* fullBuffer2,
@@ -136,6 +138,9 @@ def compute_float(np.ndarray[np.uint8_t, ndim=3] image, bint resample=False):
     cdef np.ndarray[float, ndim=2, mode="c"] gray = _to_contiguous_luma(image, resample)
     cdef int numRows = <int>gray.shape[0]
     cdef int numCols = <int>gray.shape[1]
+    # pdqFloat256FromFloatLuma lacks the size check of the two hash functions.
+    if numRows < MIN_HASHABLE_DIM or numCols < MIN_HASHABLE_DIM:
+        return np.zeros(256), 0
     cdef np.ndarray[float, ndim=2, mode="c"] placeholder = np.zeros((numRows, numCols), dtype=np.float32, order="C")
     cdef int quality = 0
     cdef float buffer64x64[64][64]
