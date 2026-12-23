@@ -51,7 +51,12 @@ def _load_rgb_image(path: str) -> np.ndarray:
             'no image decoder installed; install Pillow via `pip install "pdqhash[cli]"`'
         ) from exc
 
-    bgr = cv2.imread(path, cv2.IMREAD_COLOR)
+    # np.fromfile also reads non-ASCII paths on Windows, which cv2.imread cannot.
+    data = np.fromfile(path, dtype=np.uint8)
+    bgr = None
+    if data.size:
+        # Ignore the EXIF orientation of JPEG, PNG and WebP, like Pillow.
+        bgr = cv2.imdecode(data, cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION)
     if bgr is None:
         raise ValueError(f"unable to decode image: {path}")
     return np.ascontiguousarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), dtype=np.uint8)
