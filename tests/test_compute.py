@@ -304,3 +304,18 @@ def test_resample_leaves_small_images_unchanged(shape):
         expected, expected_quality = fn(image)
         assert quality == expected_quality
         assert np.array_equal(actual, expected)
+
+
+# The C++ hasher gives quality 0 and no hash for a side under MIN_HASHABLE_DIM = 5.
+@pytest.mark.parametrize("shape", [(4, 100, 3), (100, 4, 3), (5, 100, 3)])
+def test_compute_float_applies_minimum_size(shape):
+    image = np.random.default_rng(0).integers(0, 256, size=shape, dtype=np.uint8)
+    _, quality = bindings.compute(image)
+    _, dihedral_quality = bindings.compute_dihedral(image)
+    vector, float_quality = bindings.compute_float(image)
+
+    assert float_quality == quality == dihedral_quality
+    if min(shape[:2]) < 5:
+        assert float_quality == 0
+        assert vector.shape == (256,)
+        assert not vector.any()
